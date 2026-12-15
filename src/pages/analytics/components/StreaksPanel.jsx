@@ -150,26 +150,43 @@ const computeStreaks = (entries) => {
   };
 };
 
+// Bar chart for recent activity: count above each bar, label below, a shared
+// baseline, and enough height that a 1-film week still reads as a bar.
 const MiniBars = ({ data, color }) => {
   const max = Math.max(...data?.map((d) => d?.count), 1);
+  const CHART_H = 112;
   return (
-    <div className="flex items-end gap-1.5 h-12">
-      {data?.map((d, i) => (
-        <div key={i} className="flex-1 flex flex-col items-center gap-1">
-          <div
-            className="w-full rounded-sm"
-            style={{
-              height: `${Math.max((d?.count / max) * 36, d?.count > 0 ? 4 : 2)}px`,
-              background: d?.count > 0 ? color : 'var(--color-surface-3)',
-              opacity: d?.count > 0 ? 1 : 0.4,
-            }}
-            title={`${d?.label}: ${d?.count}`}
-          />
-          <span className="text-[9px]" style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-secondary)' }}>
-            {d?.label}
-          </span>
-        </div>
-      ))}
+    <div className="flex items-end gap-2 sm:gap-3" style={{ height: CHART_H + 40 }}>
+      {data?.map((d, i) => {
+        const has = d?.count > 0;
+        const h = has ? Math.max((d?.count / max) * CHART_H, 10) : 3;
+        return (
+          <div key={i} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full">
+            <span
+              className="text-xs mb-1"
+              style={{ fontFamily: 'var(--font-data)', color: has ? 'var(--color-text-primary)' : 'transparent' }}
+            >
+              {d?.count}
+            </span>
+            <div
+              className="w-full max-w-[40px] rounded-t-md"
+              style={{
+                height: `${h}px`,
+                background: has ? color : 'var(--color-surface-3)',
+                opacity: has ? 0.9 : 0.5,
+              }}
+              title={`${d?.label}: ${d?.count}`}
+            />
+            <div className="w-full h-px" style={{ background: 'var(--color-border)' }} />
+            <span
+              className="text-[10px] sm:text-xs mt-1.5 truncate w-full text-center"
+              style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-secondary)' }}
+            >
+              {d?.label}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -353,18 +370,18 @@ const StreaksPanel = ({ entries = [] }) => {
       )}
 
       {/* recent activity */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="rounded-lg p-3.5" style={{ background: 'var(--color-surface-2)', border: '1px solid var(--color-border)' }}>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="rounded-lg p-4 md:p-5" style={{ background: 'var(--color-surface-2)', border: '1px solid var(--color-border)' }}>
           <div className="flex items-center gap-1.5 mb-2.5">
             <Icon name="Calendar" size={13} color="var(--color-primary)" strokeWidth={1.8} />
-            <span className="text-xs" style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-secondary)' }}>Last 8 weeks</span>
+            <span className="text-sm" style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-primary)' }}>Last 8 weeks</span>
           </div>
           <MiniBars data={lastWeeks} color="var(--color-primary)" />
         </div>
-        <div className="rounded-lg p-3.5" style={{ background: 'var(--color-surface-2)', border: '1px solid var(--color-border)' }}>
+        <div className="rounded-lg p-4 md:p-5" style={{ background: 'var(--color-surface-2)', border: '1px solid var(--color-border)' }}>
           <div className="flex items-center gap-1.5 mb-2.5">
             <Icon name="Calendar" size={13} color="var(--color-success)" strokeWidth={1.8} />
-            <span className="text-xs" style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-secondary)' }}>Last 6 months</span>
+            <span className="text-sm" style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-primary)' }}>Last 6 months</span>
           </div>
           <MiniBars data={lastMonths} color="var(--color-success)" />
         </div>

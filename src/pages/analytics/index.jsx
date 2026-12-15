@@ -366,6 +366,7 @@ const ANALYTICS_SECTIONS = [
   { id: 'money', label: 'Money', icon: 'Wallet' },
   { id: 'places', label: 'Places', icon: 'MapPin' },
   { id: 'habits', label: 'Habits', icon: 'Repeat' },
+  { id: 'streaks', label: 'Streaks', icon: 'Flame' },
 ];
 
 // Splits the long analytics page into four short sections, so a new user
@@ -378,7 +379,7 @@ const AnalyticsTabs = ({ value, onChange }) => (
   >
     <div
       role="tablist"
-      className="grid grid-cols-4 gap-1 p-1 rounded-xl"
+      className="grid grid-cols-5 gap-1 p-1 rounded-xl"
       style={{ background: 'var(--color-card)', border: '1px solid var(--color-border)' }}
     >
       {ANALYTICS_SECTIONS.map((s) => {
@@ -575,7 +576,9 @@ const Analytics = () => {
               />
             </section>
 
-            {/* Streaks Panel */}
+            </>)}
+
+            {section === 'streaks' && (<>
             <section className="mb-6">
               <StreaksPanel entries={allEntries} />
             </section>
