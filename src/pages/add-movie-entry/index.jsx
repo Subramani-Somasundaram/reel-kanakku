@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import { filmToRow } from 'utils/film';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from 'lib/supabase';
 import { useAuth } from 'contexts/AuthContext';
@@ -99,6 +100,7 @@ const AddMovieEntry = () => {
   const [hasChanges, setHasChanges] = useState(false);
   const [editEntryId, setEditEntryId] = useState(null);
   const [posterUrl, setPosterUrl] = useState('');
+  const [filmMatch, setFilmMatch] = useState({ film: null, match: null });
   const [posterFile, setPosterFile] = useState(null);
   const [posterPreview, setPosterPreview] = useState(null);
   const [posterError, setPosterError] = useState('');
@@ -166,6 +168,7 @@ const AddMovieEntry = () => {
         country: entry?.country || '',
       });
       setPosterUrl(entry?.posterUrl || '');
+      setFilmMatch({ film: entry?.film || null, match: entry?.filmMatch || null });
       setPosterFile(null);
       setPosterPreview(null);
       setClearPoster(false);
@@ -316,6 +319,9 @@ const AddMovieEntry = () => {
       cost_tax: parseFloat(formData?.costTax) || 0,
       cost_parking: parseFloat(formData?.costParking) || 0,
       total_cost: totalCost,
+      // Only write film columns once a lookup has decided something, so an
+      // entry saved before a lookup finishes keeps its existing details.
+      ...(filmMatch?.match ? filmToRow(filmMatch.film, filmMatch.match) : {}),
     };
 
     let error;
@@ -388,6 +394,7 @@ const AddMovieEntry = () => {
     setShowSuccess(true);
     setTimeout(() => {
       setFormData(INITIAL_FORM);
+      setFilmMatch({ film: null, match: null });
       navigate('/movie-history');
     }, 2500);
   };
@@ -501,6 +508,8 @@ const AddMovieEntry = () => {
                     onPosterSelect={handlePosterSelect}
                     onPosterRemove={handlePosterRemove}
                     posterError={posterError}
+                    filmMatch={filmMatch}
+                    onFilmMatchChange={setFilmMatch}
                   />
                 </div>
               )}

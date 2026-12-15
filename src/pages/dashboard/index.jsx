@@ -33,6 +33,8 @@ const Dashboard = () => {
         setMovies(data?.map((row) => ({
           id: row?.id,
           name: row?.movie_name,
+          posterUrl: row?.poster_url || row?.omdb_poster_url || null,
+          filmMatch: row?.film_match || null,
           theatre: row?.theatre,
           date: row?.watch_date,
           language: row?.language,

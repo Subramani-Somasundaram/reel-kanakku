@@ -5,7 +5,8 @@ import { formatWatchDate } from 'utils/formatDate';
 
 const RecentMovieCard = ({ movie }) => {
   const { formatCurrency } = useCurrency();
-  const poster = useMoviePoster(movie?.name);
+  const guessed = useMoviePoster(movie?.posterUrl || movie?.filmMatch ? null : movie?.name);
+  const poster = movie?.posterUrl || guessed;
 
   return (
     <div
