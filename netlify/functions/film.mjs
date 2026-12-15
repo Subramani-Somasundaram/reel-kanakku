@@ -72,8 +72,25 @@ export default async (req) => {
     const watchYear = num(p.get('year'));
     const lang = norm(p.get('lang'));
 
-    const found = await omdb({ s: q, type: 'movie' }, key);
-    let hits = found?.Response === 'True' ? found.Search : [];
+    // A plain title search only returns OMDb's top 10, so a common word like
+    // "Scene" never reaches this year's Tamil film. Also search within the
+    // watch year (and the year before) and ask for the exact title.
+    const lookups = [omdb({ s: q, type: 'movie' }, key)];
+    if (watchYear) {
+      lookups.push(
+        omdb({ s: q, type: 'movie', y: watchYear }, key),
+        omdb({ s: q, type: 'movie', y: watchYear - 1 }, key),
+        omdb({ t: q, type: 'movie', y: watchYear }, key),
+      );
+    }
+    const results = await Promise.all(lookups.map((l) => l.catch(() => null)));
+    const seen = new Map();
+    for (const r of results) {
+      if (r?.Response !== 'True') continue;
+      const list = r.Search || [{ imdbID: r.imdbID, Title: r.Title, Year: r.Year }];
+      for (const h of list) if (h?.imdbID && !seen.has(h.imdbID)) seen.set(h.imdbID, h);
+    }
+    let hits = [...seen.values()];
 
     // Pre-rank on what the search already tells us, to limit detail calls.
     const yearScore = (y) => {
