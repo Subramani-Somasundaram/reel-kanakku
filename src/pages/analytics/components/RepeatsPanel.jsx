@@ -19,8 +19,10 @@ export const groupRepeats = (entries = []) => {
   }
   return [...map.values()]
     .filter((f) => f.viewings.length > 1)
-    .map((f) => ({ ...f, viewings: f.viewings.sort((a, b) => String(a.watch_date).localeCompare(String(b.watch_date))) }))
-    .sort((a, b) => b.viewings.length - a.viewings.length || a.name.localeCompare(b.name));
+    // Latest first: viewings within a film, and films by their latest viewing.
+    .map((f) => ({ ...f, viewings: f.viewings.sort((a, b) => String(b.watch_date).localeCompare(String(a.watch_date))) }))
+    .sort((a, b) => b.viewings.length - a.viewings.length
+      || String(b.viewings[0].watch_date).localeCompare(String(a.viewings[0].watch_date)));
 };
 
 const RepeatsPanel = ({ entries = [] }) => {
