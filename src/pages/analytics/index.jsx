@@ -361,10 +361,56 @@ const computeAvgCosts = (entries) => {
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
+const ANALYTICS_SECTIONS = [
+  { id: 'overview', label: 'Overview', icon: 'Sparkles' },
+  { id: 'money', label: 'Money', icon: 'Wallet' },
+  { id: 'places', label: 'Places', icon: 'MapPin' },
+  { id: 'habits', label: 'Habits', icon: 'Repeat' },
+];
+
+// Splits the long analytics page into four short sections, so a new user
+// sees headline numbers first instead of scrolling through every chart.
+const AnalyticsTabs = ({ value, onChange }) => (
+  <nav
+    aria-label="Analytics sections"
+    className="sticky top-16 z-20 -mx-4 md:mx-0 px-4 md:px-0 py-3 mb-4"
+    style={{ background: 'var(--color-background)' }}
+  >
+    <div
+      role="tablist"
+      className="grid grid-cols-4 gap-1 p-1 rounded-xl"
+      style={{ background: 'var(--color-card)', border: '1px solid var(--color-border)' }}
+    >
+      {ANALYTICS_SECTIONS.map((s) => {
+        const active = value === s.id;
+        return (
+          <button
+            key={s.id}
+            role="tab"
+            aria-selected={active}
+            onClick={() => { onChange(s.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-lg py-2 text-xs sm:text-sm transition-colors"
+            style={{
+              fontFamily: 'var(--font-caption)',
+              background: active ? 'color-mix(in srgb, var(--color-primary) 15%, transparent)' : 'transparent',
+              color: active ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+              border: active ? '1px solid color-mix(in srgb, var(--color-primary) 35%, transparent)' : '1px solid transparent',
+            }}
+          >
+            <Icon name={s.icon} size={16} strokeWidth={1.8} />
+            <span>{s.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  </nav>
+);
+
 const Analytics = () => {
   const { user } = useAuth();
   const [period, setPeriod] = useState('year');
   const [exportOpen, setExportOpen] = useState(false);
+  const [section, setSection] = useState('overview');
   const [selectedYear, setSelectedYear] = useState(CURRENT_YEAR);
   const [selectedMonth, setSelectedMonth] = useState(CURRENT_MONTH);
   const [allEntries, setAllEntries] = useState([]);
@@ -446,6 +492,9 @@ const Analytics = () => {
           </div>
         ) : (
           <>
+            <AnalyticsTabs value={section} onChange={setSection} />
+
+            {section === 'overview' && (<>
             {/* Yearly Stats */}
             <section className="mb-6">
               <YearlyStatsPanel
@@ -459,11 +508,12 @@ const Analytics = () => {
             {/* Highlights Panel */}
             <section className="mb-6"><HighlightsPanel entries={filteredEntries} period={period} year={selectedYear} month={selectedMonth} /></section>
 
+            </>)}
+
+            {section === 'money' && (<>
             {/* Avg Cost Analysis */}
             <section className="mb-6"><AvgCostAnalysis year={selectedYear} period={period} month={selectedMonth} costItems={avgCostData} /></section>
 
-            {/* Geography */}
-            <section className="mb-6"><GeographyPanel entries={filteredEntries} period={period} year={selectedYear} month={selectedMonth} /></section>
 
             {/* Spending Breakdown Chart */}
             <section className="mb-6">
@@ -475,14 +525,18 @@ const Analytics = () => {
               />
             </section>
 
-            {/* Distribution + Theatre Ranking */}
-            <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <section className="mb-6">
               <SpendingDistributionChart
                 year={selectedYear}
                 period={period}
                 month={selectedMonth}
                 distributionData={distributionData}
               />
+            </section>
+            </>)}
+
+            {section === 'places' && (<>
+            <section className="mb-6">
               <TheatreRankingPanel
                 year={selectedYear}
                 period={period}
@@ -490,7 +544,10 @@ const Analytics = () => {
                 theatres={theatreData}
               />
             </section>
+            <section className="mb-6"><GeographyPanel entries={filteredEntries} period={period} year={selectedYear} month={selectedMonth} /></section>
+            </>)}
 
+            {section === 'habits' && (<>
             {/* Language + Peak Patterns */}
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
               <LanguagePreferencePanel
@@ -522,6 +579,7 @@ const Analytics = () => {
             <section className="mb-6">
               <StreaksPanel entries={allEntries} />
             </section>
+            </>)}
 
             {/* Export CTA Banner */}
             <section className="rounded-xl p-5 md:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
