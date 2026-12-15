@@ -12,8 +12,25 @@ export async function searchFilms({ title, watchDate, language }) {
   return res.json(); // { candidates, confident }
 }
 
-// Columns written with an entry. match: 'confirmed' | 'auto' | 'none'.
+// Columns written with an entry. match: 'confirmed' | 'auto' | 'manual' | 'none'.
+// 'manual' = details the user typed in because OMDb doesn't have the film.
 export function filmToRow(film, match) {
+  if (match === 'manual' && film) {
+    return {
+      imdb_id: null,
+      film_title: film.title || null,
+      film_year: film.year || null,
+      release_date: null,
+      runtime_minutes: film.runtimeMinutes || null,
+      genres: film.genres?.length ? film.genres : null,
+      directors: film.directors?.length ? film.directors : null,
+      actors: film.actors?.length ? film.actors : null,
+      film_languages: film.languages?.length ? film.languages : null,
+      imdb_rating: null,
+      omdb_poster_url: null,
+      film_match: 'manual',
+    };
+  }
   if (match === 'none' || !film) {
     return {
       imdb_id: null, film_title: null, film_year: null, release_date: null,
@@ -39,9 +56,9 @@ export function filmToRow(film, match) {
 }
 
 export function rowToFilm(row) {
-  if (!row?.imdb_id) return null;
+  if (!row?.imdb_id && row?.film_match !== 'manual') return null;
   return {
-    imdbId: row.imdb_id,
+    imdbId: row.imdb_id || null,
     title: row.film_title,
     year: row.film_year,
     releaseDate: row.release_date,
