@@ -3,6 +3,7 @@ import Icon from 'components/AppIcon';
 import EntryDetailPanel from './EntryDetailPanel';
 import { useCurrency } from 'context/CurrencyContext';
 import { useMoviePoster } from 'utils/useMoviePoster';
+import { formatWatchDate } from 'utils/formatDate';
 
 const ellipsisText = {
   overflow: 'hidden',
@@ -74,9 +75,9 @@ const MovieCard = ({ entry, isSelected, onSelect, onEdit, onDuplicate, onDelete 
                     color: 'var(--color-text-secondary)',
                     ...ellipsisText,
                   }}
-                  title={`${entry?.date} · ${entry?.showTime}`}
+                  title={`${formatWatchDate(entry?.date, { alwaysYear: true })} · ${entry?.showTime}`}
                 >
-                  {entry?.date} &bull; {entry?.showTime}
+                  {formatWatchDate(entry?.date)} &bull; {entry?.showTime}
                 </p>
               </div>
               <span

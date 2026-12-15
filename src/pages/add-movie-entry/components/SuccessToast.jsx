@@ -1,7 +1,9 @@
 import React, { useEffect } from 'react';
 import Icon from 'components/AppIcon';
+import { useCurrency } from 'context/CurrencyContext';
 
 const SuccessToast = ({ isVisible, movieName, totalCost, onClose }) => {
+  const { formatCurrency } = useCurrency();
   useEffect(() => {
     if (isVisible) {
       const timer = setTimeout(onClose, 4000);
@@ -38,7 +40,7 @@ const SuccessToast = ({ isVisible, movieName, totalCost, onClose }) => {
             className="text-xs mt-0.5 truncate"
             style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-secondary)' }}
           >
-            {movieName} — ${totalCost?.toFixed(2)} total
+            {movieName} — {formatCurrency(totalCost)} total
           </p>
         </div>
         <button

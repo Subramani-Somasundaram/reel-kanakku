@@ -1,6 +1,7 @@
 import React from 'react';
 import Icon from 'components/AppIcon';
 import { useCurrency } from 'context/CurrencyContext';
+import { formatWatchDate } from 'utils/formatDate';
 
 
 const MovieTableRow = ({ entry, isSelected, isExpanded, onSelect, onToggleExpand, onEdit, onDuplicate, onDelete, children }) => {
@@ -50,7 +51,7 @@ const MovieTableRow = ({ entry, isSelected, isExpanded, onSelect, onToggleExpand
         {/* Date */}
         <td className="px-3 py-3 whitespace-nowrap">
           <span className="text-sm" style={{ fontFamily: 'var(--font-data)', color: 'var(--color-text-secondary)' }}>
-            {entry?.date}
+            {formatWatchDate(entry?.date)}
           </span>
         </td>
         {/* Theatre */}

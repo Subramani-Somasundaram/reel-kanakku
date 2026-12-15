@@ -16,18 +16,25 @@ export const CurrencyProvider = ({ children }) => {
 
   const currency = CURRENCIES?.find((c) => c?.code === currencyCode) || CURRENCIES?.[0];
 
+  // Amounts of 1,000 or more show whole units ("₹64,661"); smaller amounts keep
+  // paise only when they have any ("₹279.20", "₹150"). Grouping follows the
+  // currency's locale, so INR uses Indian lakh grouping.
   const formatCurrency = useCallback(
     (amount) => {
-      if (amount === null || amount === undefined) return `${currency?.symbol}0.00`;
-      return `${currency?.symbol}${Number(amount)?.toFixed(2)}`;
+      const n = Number(amount) || 0;
+      const isWhole = Math.abs(n) >= 1000 || Number.isInteger(n);
+      return `${currency?.symbol}${n.toLocaleString(currency?.locale || 'en-IN', {
+        minimumFractionDigits: isWhole ? 0 : 2,
+        maximumFractionDigits: isWhole ? 0 : 2,
+      })}`;
     },
     [currency]
   );
 
   const formatCurrencyShort = useCallback(
     (amount) => {
-      if (amount === null || amount === undefined) return `${currency?.symbol}0`;
-      return `${currency?.symbol}${Number(amount)?.toFixed(0)}`;
+      const n = Number(amount) || 0;
+      return `${currency?.symbol}${Math.round(n).toLocaleString(currency?.locale || 'en-IN')}`;
     },
     [currency]
   );

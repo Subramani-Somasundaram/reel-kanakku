@@ -1,12 +1,12 @@
 import React from "react";
 import Icon from "components/AppIcon";
 
-const SummaryWidget = ({ title, value, subtitle, icon, trend, trendValue, accentColor }) => {
+const SummaryWidget = ({ title, value, subtitle, icon, trend, trendValue, accentColor, className = "" }) => {
   const isPositive = trend === "up";
 
   return (
     <div
-      className="rounded-xl p-4 md:p-5 lg:p-6 flex flex-col gap-3 min-w-0"
+      className={`rounded-xl p-4 md:p-5 lg:p-6 flex flex-col gap-3 min-w-0 ${className}`}
       style={{
         background: "var(--color-card)",
         border: "1px solid var(--color-border)",
@@ -17,8 +17,8 @@ const SummaryWidget = ({ title, value, subtitle, icon, trend, trendValue, accent
         <div
           className="w-10 h-10 md:w-11 md:h-11 rounded-lg flex items-center justify-center flex-shrink-0"
           style={{
-            background: `${accentColor}18`,
-            border: `1px solid ${accentColor}40`,
+            background: `color-mix(in srgb, ${accentColor} 10%, transparent)`,
+            border: `1px solid color-mix(in srgb, ${accentColor} 25%, transparent)`,
           }}
         >
           <Icon name={icon} size={20} color={accentColor} strokeWidth={1.8} />

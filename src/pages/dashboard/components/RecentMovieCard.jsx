@@ -1,6 +1,7 @@
 import React from "react";
 import { useCurrency } from "context/CurrencyContext";
 import { useMoviePoster } from "utils/useMoviePoster";
+import { formatWatchDate } from 'utils/formatDate';
 
 const RecentMovieCard = ({ movie }) => {
   const { formatCurrency } = useCurrency();
@@ -26,7 +27,7 @@ const RecentMovieCard = ({ movie }) => {
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate" style={{ fontFamily: "var(--font-body)", color: "var(--color-text-primary)" }}>{movie?.name}</p>
         <p className="text-xs truncate" style={{ fontFamily: "var(--font-caption)", color: "var(--color-text-secondary)" }}>
-          {movie?.theatre} &bull; {movie?.date}
+          {movie?.theatre} &bull; {formatWatchDate(movie?.date)}
         </p>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">

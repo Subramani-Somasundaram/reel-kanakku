@@ -1,6 +1,7 @@
 import React from 'react';
 import Icon from 'components/AppIcon';
 import CostBreakdown from './CostBreakdown';
+import { formatWatchDate } from 'utils/formatDate';
 
 const Badge = ({ children, color = 'primary' }) => {
   const colorMap = {
@@ -60,7 +61,7 @@ const EntryDetailPanel = ({ entry, onClose }) => {
           Show Information
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          <InfoRow label="Date" value={entry?.date} icon="Calendar" />
+          <InfoRow label="Date" value={formatWatchDate(entry?.date, { alwaysYear: true })} icon="Calendar" />
           <InfoRow label="Show Time" value={entry?.showTime} icon="Clock" />
           <InfoRow label="Theatre" value={entry?.theatre} icon="MapPin" />
           <InfoRow label="Location" value={[entry?.city, entry?.state, entry?.country]?.filter(Boolean)?.join(', ')} icon="Map" />

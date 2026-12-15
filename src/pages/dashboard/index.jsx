@@ -242,10 +242,11 @@ const Dashboard = () => {
                 title="Yearly Spend"
                 value={formatCurrency(totalYearlySpend)}
                 subtitle={`Total ${currentYear}`}
-                icon="TrendingUp"
+                icon="Wallet"
                 trend={undefined}
                 trendValue={undefined}
-                accentColor="var(--color-accent)"
+                accentColor="var(--color-warning)"
+                className="col-span-2 md:col-span-1"
               />
             </div>
 

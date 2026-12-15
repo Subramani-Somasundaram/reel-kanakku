@@ -155,7 +155,7 @@ const GeographyPanel = ({ entries = [], period = 'all', year, month }) => {
       const lo = avgB > avgA ? a : b;
       const ratio = ((hi?.spend / hi?.films) / (lo?.spend / lo?.films))?.toFixed(1);
       facts?.push(
-        `A film in ${hi?.name} averaged ${formatCurrency((hi?.spend / hi?.films)?.toFixed(2))} against ${formatCurrency((lo?.spend / lo?.films)?.toFixed(2))} in ${lo?.name} — ${ratio}× the cost.`
+        `A film in ${hi?.name} averaged ${formatCurrency(hi?.spend / hi?.films)} against ${formatCurrency(lo?.spend / lo?.films)} in ${lo?.name} — ${ratio}× the cost.`
       );
     }
   }
@@ -163,7 +163,7 @@ const GeographyPanel = ({ entries = [], period = 'all', year, month }) => {
   if (data?.byAvg?.length > 1) {
     const top = data?.byAvg?.[0];
     facts?.push(
-      `${top?.city} was the priciest place to watch a film — ${formatCurrency(top?.avg?.toFixed(2))} per visit across ${top?.films}.`
+      `${top?.city} was the priciest place to watch a film — ${formatCurrency(top?.avg)} per visit across ${top?.films}.`
     );
   }
 
@@ -203,7 +203,7 @@ const GeographyPanel = ({ entries = [], period = 'all', year, month }) => {
                   {co?.films}
                 </span>
                 <span className="text-xs" style={{ fontFamily: 'var(--font-data)', color: 'var(--color-text-secondary)' }}>
-                  {formatCurrency(co?.spend?.toFixed(2))}
+                  {formatCurrency(co?.spend)}
                 </span>
               </span>
             </div>
@@ -231,7 +231,7 @@ const GeographyPanel = ({ entries = [], period = 'all', year, month }) => {
                         className="text-xs text-right"
                         style={{ fontFamily: 'var(--font-data)', color: 'var(--color-text-secondary)', minWidth: 76 }}
                       >
-                        {formatCurrency(ci?.spend?.toFixed(2))}
+                        {formatCurrency(ci?.spend)}
                       </span>
                     </span>
                   </div>
