@@ -2,6 +2,10 @@
 //
 //   GET /.netlify/functions/film?q=<title>&year=<watch year>&lang=<language>
 //       -> { candidates: [Film...], confident: boolean }
+//   add &quick=1 (used by the bulk "Match my films" run) to try the exact
+//   title in the watch year and the year before first, which costs 1-2 OMDb
+//   calls instead of ~7 when it hits. OMDb's free key allows 1,000 a day;
+//   when that runs out this returns 429 { error: 'limit' }.
 //   GET /.netlify/functions/film?id=<imdbID>
 //       -> { film: Film | null }
 //
@@ -10,13 +14,23 @@
 // language and exact title. Needs OMDB_API_KEY in Netlify.
 
 const OMDB = 'https://www.omdbapi.com/';
+class LimitError extends Error {}
+// One failed lookup shouldn't sink the rest, but a used-up daily limit must
+// reach the app so it doesn't record "not found" for a film it never checked.
+const softFail = (e) => {
+  if (e instanceof LimitError) throw e;
+  return null;
+};
 const MAX_DETAILS = 3;
 
 const omdb = async (params, key) => {
   const url = new URL(OMDB);
   for (const [k, v] of Object.entries({ ...params, apikey: key })) url.searchParams.set(k, v);
   const res = await fetch(url);
-  return res.json();
+  const body = await res.json();
+  if (res.status === 401 && /limit/i.test(body?.Error || '')) throw new LimitError();
+  if (/request limit/i.test(body?.Error || '')) throw new LimitError();
+  return body;
 };
 
 const list = (s) => (s && s !== 'N/A' ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
@@ -72,6 +86,20 @@ export default async (req) => {
     const watchYear = num(p.get('year'));
     const lang = norm(p.get('lang'));
 
+    // Quick path: exact title in the watch year, then the year before. Only
+    // trusted when language and title both agree.
+    if (p.get('quick') === '1' && watchYear) {
+      for (const y of [watchYear, watchYear - 1]) {
+        const d = await omdb({ t: q, type: 'movie', y }, key);
+        if (d?.Response !== 'True') continue;
+        const film = toFilm(d);
+        const langOk = !lang || film.languages.some((l) => norm(l) === lang);
+        if (langOk && norm(film.title) === norm(q)) {
+          return json({ candidates: [{ ...film, score: 9 }], confident: true });
+        }
+      }
+    }
+
     // A plain title search only returns OMDb's top 10, so a common word like
     // "Scene" never reaches this year's Tamil film. Also search within the
     // watch year (and the year before) and ask for the exact title.
@@ -83,7 +111,7 @@ export default async (req) => {
         omdb({ t: q, type: 'movie', y: watchYear }, key),
       );
     }
-    const results = await Promise.all(lookups.map((l) => l.catch(() => null)));
+    const results = await Promise.all(lookups.map((l) => l.catch(softFail)));
     const seen = new Map();
     for (const r of results) {
       if (r?.Response !== 'True') continue;
@@ -107,7 +135,7 @@ export default async (req) => {
       .sort((a, b) => b.pre - a.pre)
       .slice(0, MAX_DETAILS);
 
-    const details = await Promise.all(hits.map(({ h }) => omdb({ i: h.imdbID }, key).catch(() => null)));
+    const details = await Promise.all(hits.map(({ h }) => omdb({ i: h.imdbID }, key).catch(softFail)));
     const candidates = details
       .filter((d) => d?.Response === 'True')
       .map((d) => {
@@ -123,7 +151,8 @@ export default async (req) => {
     const [best, next] = candidates;
     const confident = Boolean(best && best.score >= 8 && (!next || best.score - next.score >= 3));
     return json({ candidates, confident });
-  } catch {
+  } catch (e) {
+    if (e instanceof LimitError) return json({ error: 'limit' }, 429, false);
     return json({ error: 'lookup_failed' }, 502, false);
   }
 };
