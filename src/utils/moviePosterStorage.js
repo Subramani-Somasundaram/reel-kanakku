@@ -19,7 +19,10 @@ export function getPosterFileExtension(file) {
 
 export async function uploadMoviePoster(entryId, file) {
   const ext = getPosterFileExtension(file);
-  const path = `${entryId}.${ext}`;
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth?.user?.id) throw new Error('Sign in again to upload a poster.');
+  // One folder per user: storage rules only let users write in their own.
+  const path = `${auth.user.id}/${entryId}.${ext}`;
 
   const { error: uploadError } = await supabase.storage
     .from(BUCKET)
