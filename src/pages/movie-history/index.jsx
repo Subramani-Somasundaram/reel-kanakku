@@ -61,10 +61,12 @@ const VIEW_MODE_STORAGE_KEY = 'movieHistoryViewMode';
 const getStoredViewMode = () => {
   try {
     const stored = localStorage.getItem(VIEW_MODE_STORAGE_KEY);
-    return stored === 'grid' ? 'grid' : 'list';
+    if (stored === 'grid' || stored === 'list') return stored;
   } catch {
-    return 'list';
+    // ignore storage errors and fall through to the default
   }
+  // No saved choice yet: poster cards on phones, the table on wider screens.
+  return typeof window !== 'undefined' && window.innerWidth < 768 ? 'grid' : 'list';
 };
 
 const MovieHistory = () => {

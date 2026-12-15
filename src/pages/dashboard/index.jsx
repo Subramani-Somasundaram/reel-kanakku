@@ -10,6 +10,7 @@ import SpendingBreakdown from "./components/SpendingBreakdown";
 import QuickStats from "./components/QuickStats";
 import TopTheatres from "./components/TopTheatres";
 import StreakWidget from "./components/StreakWidget";
+import WelcomeEmptyState from "./components/WelcomeEmptyState";
 import { useCurrency } from "context/CurrencyContext";
 import { supabase } from "lib/supabase";
 import { useAuth } from "contexts/AuthContext";
@@ -216,6 +217,11 @@ const Dashboard = () => {
               <span className="text-sm" style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-secondary)' }}>Loading dashboard...</span>
             </div>
           </div>
+        ) : movies?.length === 0 ? (
+          <WelcomeEmptyState
+            name={(user?.user_metadata?.full_name || "").split(" ")[0]}
+            onAdd={() => navigate("/add-movie-entry")}
+          />
         ) : (
           <>
             {/* Summary Widgets */}
