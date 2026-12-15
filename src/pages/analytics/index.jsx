@@ -18,6 +18,7 @@ import HighlightsPanel from './components/HighlightsPanel';
 import GeographyPanel from './components/GeographyPanel';
 import TastePanel from './components/TastePanel';
 import RepeatsPanel from './components/RepeatsPanel';
+import ScreensPanel from './components/ScreensPanel';
 import { supabase } from 'lib/supabase';
 import { useAuth } from 'contexts/AuthContext';
 
@@ -512,6 +513,8 @@ const Analytics = () => {
 
             {/* Highlights Panel */}
             <section className="mb-6"><HighlightsPanel entries={filteredEntries} period={period} year={selectedYear} month={selectedMonth} onShowAll={() => { setSection('repeats'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} /></section>
+
+            <section className="mb-6"><ScreensPanel entries={filteredEntries} /></section>
 
             </>)}
 
