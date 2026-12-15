@@ -12,6 +12,12 @@ export default async (req) => {
       `https://www.omdbapi.com/?t=${encodeURIComponent(title)}&type=movie&apikey=${encodeURIComponent(key)}`
     );
     const data = await res.json();
+    // A used-up daily limit or bad key is not "no poster": don't let the CDN
+    // remember it, or the card stays blank for a week.
+    if (data?.Response === 'False' && !/not found/i.test(data?.Error || '')) {
+      const limited = /limit/i.test(data?.Error || '');
+      return Response.json({ error: limited ? 'limit' : 'lookup_failed' }, { status: limited ? 429 : 502, headers: { 'Cache-Control': 'no-store' } });
+    }
     const poster = data?.Response === 'True' && data?.Poster && data.Poster !== 'N/A' ? data.Poster : null;
     return Response.json(
       { poster },
@@ -19,6 +25,6 @@ export default async (req) => {
       { headers: { 'Cache-Control': 'public, max-age=86400', 'Netlify-CDN-Cache-Control': 'public, max-age=604800' } }
     );
   } catch {
-    return Response.json({ poster: null }, { status: 502 });
+    return Response.json({ poster: null }, { status: 502, headers: { 'Cache-Control': 'no-store' } });
   }
 };
