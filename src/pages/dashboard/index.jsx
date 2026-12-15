@@ -304,7 +304,7 @@ const Dashboard = () => {
                           {item?.label}
                         </span>
                         <span className="text-xs font-semibold" style={{ fontFamily: "var(--font-data)", color: "var(--color-text-primary)" }}>
-                          {formatCurrencyShort(item?.amount)}
+                          {formatCurrency(item?.amount)}
                         </span>
                       </div>
                       <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: "var(--color-surface-2)" }}>
