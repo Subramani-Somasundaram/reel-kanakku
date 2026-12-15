@@ -6,6 +6,13 @@ VALUES ('movie-posters', 'movie-posters', true, 5242880,
         ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 ON CONFLICT (id) DO NOTHING;
 
+-- Owners can list their own folder (needed so Delete account can find and
+-- remove their poster files; public URLs work without this).
+DROP POLICY IF EXISTS "rk_posters_select_own" ON storage.objects;
+CREATE POLICY "rk_posters_select_own" ON storage.objects
+FOR SELECT TO authenticated
+USING (bucket_id = 'movie-posters' AND (storage.foldername(name))[1] = auth.uid()::text);
+
 DROP POLICY IF EXISTS "rk_posters_insert_own" ON storage.objects;
 CREATE POLICY "rk_posters_insert_own" ON storage.objects
 FOR INSERT TO authenticated
