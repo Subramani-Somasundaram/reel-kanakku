@@ -39,8 +39,8 @@ BEGIN
     END IF;
     DELETE FROM reelkanakku.movie_entries WHERE user_id = uid;
     DELETE FROM reelkanakku.user_profiles WHERE id = uid;
-    DELETE FROM storage.objects
-     WHERE bucket_id = 'movie-posters' AND (storage.foldername(name))[1] = uid::text;
+    -- Poster files are removed by the app through the Storage API first
+    -- (Supabase does not allow deleting storage objects from SQL).
 END;
 $$;
 
