@@ -44,7 +44,7 @@ const TopNavigation = () => {
         role="banner">
 
         {/* Logo */}
-        <NavLink to="/dashboard" className="nav-logo-container mr-8" aria-label="CineTrack Home">
+        <NavLink to="/dashboard" className="nav-logo-container mr-8" aria-label="Reel Kanakku home">
           <div className="nav-logo">
             <img
               src="/assets/images/reel_kanakku_icon_1024-1773074709715.png"

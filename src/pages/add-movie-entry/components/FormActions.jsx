@@ -1,8 +1,10 @@
 import React from 'react';
 import Button from 'components/ui/Button';
 import Icon from 'components/AppIcon';
+import { useCurrency } from 'context/CurrencyContext';
 
 const FormActions = ({ onSave, onCancel, isSaving, hasUnsavedChanges, totalCost }) => {
+  const { formatCurrency } = useCurrency();
   return (
     <div
       className="sticky bottom-0 left-0 right-0 z-[110] px-4 md:px-6 lg:px-8 py-4"
@@ -30,12 +32,12 @@ const FormActions = ({ onSave, onCancel, isSaving, hasUnsavedChanges, totalCost 
               className="flex items-center gap-2 px-3 py-1.5 rounded-md"
               style={{ background: 'rgba(212, 175, 55, 0.1)', border: '1px solid rgba(212, 175, 55, 0.2)' }}
             >
-              <Icon name="DollarSign" size={14} color="var(--color-primary)" strokeWidth={2} />
+              <Icon name="Wallet" size={14} color="var(--color-primary)" strokeWidth={2} />
               <span
                 className="text-sm font-semibold"
                 style={{ fontFamily: 'var(--font-data)', color: 'var(--color-primary)' }}
               >
-                Total: ${totalCost?.toFixed(2)}
+                Total: {formatCurrency(totalCost)}
               </span>
             </div>
           )}

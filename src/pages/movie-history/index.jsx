@@ -15,6 +15,7 @@ import BulkActionBar from './components/BulkActionBar';
 import { supabase } from 'lib/supabase';
 import { useAuth } from 'contexts/AuthContext';
 import { useCurrency } from 'context/CurrencyContext';
+import { rowToFilm } from 'utils/film';
 
 // Map a DB row (snake_case) to the display shape (camelCase)
 const mapDbRow = (row) => ({
@@ -53,6 +54,8 @@ const mapDbRow = (row) => ({
   pressedJuice: parseFloat(row?.cost_pressed_juice) || 0,
   totalCost: parseFloat(row?.total_cost) || 0,
   posterUrl: row?.poster_url || null,
+  film: rowToFilm(row),
+  filmMatch: row?.film_match || null,
 });
 
 const DEFAULT_FILTERS = { search: '', language: '', theatre: '', month: '', year: '', sort: 'date_desc' };
@@ -61,10 +64,12 @@ const VIEW_MODE_STORAGE_KEY = 'movieHistoryViewMode';
 const getStoredViewMode = () => {
   try {
     const stored = localStorage.getItem(VIEW_MODE_STORAGE_KEY);
-    return stored === 'grid' ? 'grid' : 'list';
+    if (stored === 'grid' || stored === 'list') return stored;
   } catch {
-    return 'list';
+    // ignore storage errors and fall through to the default
   }
+  // No saved choice yet: poster cards on phones, the table on wider screens.
+  return typeof window !== 'undefined' && window.innerWidth < 768 ? 'grid' : 'list';
 };
 
 const MovieHistory = () => {

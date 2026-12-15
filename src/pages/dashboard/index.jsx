@@ -10,6 +10,7 @@ import SpendingBreakdown from "./components/SpendingBreakdown";
 import QuickStats from "./components/QuickStats";
 import TopTheatres from "./components/TopTheatres";
 import StreakWidget from "./components/StreakWidget";
+import WelcomeEmptyState from "./components/WelcomeEmptyState";
 import { useCurrency } from "context/CurrencyContext";
 import { supabase } from "lib/supabase";
 import { useAuth } from "contexts/AuthContext";
@@ -32,6 +33,8 @@ const Dashboard = () => {
         setMovies(data?.map((row) => ({
           id: row?.id,
           name: row?.movie_name,
+          posterUrl: row?.poster_url || row?.omdb_poster_url || null,
+          filmMatch: row?.film_match || null,
           theatre: row?.theatre,
           date: row?.watch_date,
           language: row?.language,
@@ -216,6 +219,11 @@ const Dashboard = () => {
               <span className="text-sm" style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-secondary)' }}>Loading dashboard...</span>
             </div>
           </div>
+        ) : movies?.length === 0 ? (
+          <WelcomeEmptyState
+            name={(user?.user_metadata?.full_name || "").split(" ")[0]}
+            onAdd={() => navigate("/add-movie-entry")}
+          />
         ) : (
           <>
             {/* Summary Widgets */}
@@ -242,10 +250,11 @@ const Dashboard = () => {
                 title="Yearly Spend"
                 value={formatCurrency(totalYearlySpend)}
                 subtitle={`Total ${currentYear}`}
-                icon="TrendingUp"
+                icon="Wallet"
                 trend={undefined}
                 trendValue={undefined}
-                accentColor="var(--color-accent)"
+                accentColor="var(--color-warning)"
+                className="col-span-2 md:col-span-1"
               />
             </div>
 
@@ -297,7 +306,7 @@ const Dashboard = () => {
                           {item?.label}
                         </span>
                         <span className="text-xs font-semibold" style={{ fontFamily: "var(--font-data)", color: "var(--color-text-primary)" }}>
-                          {formatCurrencyShort(item?.amount)}
+                          {formatCurrency(item?.amount)}
                         </span>
                       </div>
                       <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: "var(--color-surface-2)" }}>

@@ -16,18 +16,23 @@ export const CurrencyProvider = ({ children }) => {
 
   const currency = CURRENCIES?.find((c) => c?.code === currencyCode) || CURRENCIES?.[0];
 
+  // Always show exact paise ("₹64,661.10") with the currency's locale grouping,
+  // so per-movie figures add up exactly to the yearly and all-time totals.
   const formatCurrency = useCallback(
     (amount) => {
-      if (amount === null || amount === undefined) return `${currency?.symbol}0.00`;
-      return `${currency?.symbol}${Number(amount)?.toFixed(2)}`;
+      const n = Number(amount) || 0;
+      return `${currency?.symbol}${n.toLocaleString(currency?.locale || 'en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
     },
     [currency]
   );
 
   const formatCurrencyShort = useCallback(
     (amount) => {
-      if (amount === null || amount === undefined) return `${currency?.symbol}0`;
-      return `${currency?.symbol}${Number(amount)?.toFixed(0)}`;
+      const n = Number(amount) || 0;
+      return `${currency?.symbol}${Math.round(n).toLocaleString(currency?.locale || 'en-IN')}`;
     },
     [currency]
   );

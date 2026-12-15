@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import Input from 'components/ui/Input';
 import Select from 'components/ui/Select';
+import FilmMatchPicker from './FilmMatchPicker';
 import Icon from 'components/AppIcon';
 
 const LANGUAGE_OPTIONS = [
@@ -85,6 +86,8 @@ const MovieDetailsSection = ({
   onPosterSelect,
   onPosterRemove,
   posterError,
+  filmMatch,
+  onFilmMatchChange,
 }) => {
   const fileInputRef = useRef(null);
   const displayPoster = posterPreview || formData?.posterUrl;
@@ -226,6 +229,13 @@ const MovieDetailsSection = ({
         placeholder="e.g. Screen 5"
         value={formData?.screenNumber}
         onChange={(e) => onChange('screenNumber', e?.target?.value)}
+      />
+      <FilmMatchPicker
+        title={formData?.movieName}
+        watchDate={formData?.watchDate}
+        language={formData?.language}
+        value={filmMatch}
+        onChange={onFilmMatchChange}
       />
       <div className="md:col-span-2">
         <label

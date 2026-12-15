@@ -1,4 +1,5 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { filmToRow } from 'utils/film';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from 'lib/supabase';
 import { useAuth } from 'contexts/AuthContext';
@@ -92,6 +93,8 @@ const AddMovieEntry = () => {
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [saveError, setSaveError] = useState('');
+  const [missingFields, setMissingFields] = useState([]);
+  const alertRef = useRef(null);
   const [openSections, setOpenSections] = useState({ basic: true, details: false, cost: false, notes: false });
   const [isSaving, setIsSaving] = useState(false);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
@@ -99,6 +102,7 @@ const AddMovieEntry = () => {
   const [hasChanges, setHasChanges] = useState(false);
   const [editEntryId, setEditEntryId] = useState(null);
   const [posterUrl, setPosterUrl] = useState('');
+  const [filmMatch, setFilmMatch] = useState({ film: null, match: null });
   const [posterFile, setPosterFile] = useState(null);
   const [posterPreview, setPosterPreview] = useState(null);
   const [posterError, setPosterError] = useState('');
@@ -166,6 +170,7 @@ const AddMovieEntry = () => {
         country: entry?.country || '',
       });
       setPosterUrl(entry?.posterUrl || '');
+      setFilmMatch({ film: entry?.film || null, match: entry?.filmMatch || null });
       setPosterFile(null);
       setPosterPreview(null);
       setClearPoster(false);
@@ -254,6 +259,12 @@ const AddMovieEntry = () => {
     const validationErrors = validate();
     if (Object.keys(validationErrors)?.length > 0) {
       setErrors(validationErrors);
+      const where = {
+        movieName: 'Movie name', watchDate: 'Watch date', language: 'Language', theatre: 'Theatre name',
+        showTime: 'Show time (in Show & Companion Info)', paymentMode: 'Payment mode (in Cost Breakdown)',
+      };
+      setMissingFields(Object.keys(validationErrors).map((k) => where[k] || k));
+      setTimeout(() => alertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
       if (validationErrors?.movieName || validationErrors?.watchDate || validationErrors?.language || validationErrors?.theatre) {
         setOpenSections((prev) => ({ ...prev, basic: true }));
       }
@@ -271,6 +282,7 @@ const AddMovieEntry = () => {
       return;
     }
 
+    setMissingFields([]);
     setIsSaving(true);
     setSaveError('');
 
@@ -316,6 +328,9 @@ const AddMovieEntry = () => {
       cost_tax: parseFloat(formData?.costTax) || 0,
       cost_parking: parseFloat(formData?.costParking) || 0,
       total_cost: totalCost,
+      // Only write film columns once a lookup has decided something, so an
+      // entry saved before a lookup finishes keeps its existing details.
+      ...(filmMatch?.match ? filmToRow(filmMatch.film, filmMatch.match) : {}),
     };
 
     let error;
@@ -388,6 +403,7 @@ const AddMovieEntry = () => {
     setShowSuccess(true);
     setTimeout(() => {
       setFormData(INITIAL_FORM);
+      setFilmMatch({ film: null, match: null });
       navigate('/movie-history');
     }, 2500);
   };
@@ -461,6 +477,21 @@ const AddMovieEntry = () => {
             />
           </div>
 
+          {/* Missing required fields */}
+          {missingFields.length > 0 && (
+            <div
+              ref={alertRef}
+              className="mb-4 p-3 rounded-lg text-sm"
+              style={{ background: 'rgba(255,142,142,0.12)', border: '1px solid rgba(255,142,142,0.3)', color: 'var(--color-destructive)', fontFamily: 'var(--font-caption)' }}
+              role="alert"
+            >
+              <p className="font-semibold mb-1">Fill these in to save</p>
+              <ul className="list-disc pl-5">
+                {missingFields.map((f) => <li key={f}>{f}</li>)}
+              </ul>
+            </div>
+          )}
+
           {/* Save Error */}
           {saveError && (
             <div
@@ -501,6 +532,8 @@ const AddMovieEntry = () => {
                     onPosterSelect={handlePosterSelect}
                     onPosterRemove={handlePosterRemove}
                     posterError={posterError}
+                    filmMatch={filmMatch}
+                    onFilmMatchChange={setFilmMatch}
                   />
                 </div>
               )}

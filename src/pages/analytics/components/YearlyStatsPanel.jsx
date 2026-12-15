@@ -50,7 +50,7 @@ const YearlyStatsPanel = ({ stats = {}, period = 'year', year = new Date()?.getF
 
   const summaryStats = [
     { label: 'Movies Watched', value: String(totalMovies), sub: period === 'all' ? 'All years combined' : period === 'month' ? MONTH_NAMES?.[month] : `${year}`, icon: 'Film', color: 'var(--color-primary)', bg: 'rgba(212,175,55,0.12)' },
-    { label: 'Total Spent', value: null, raw: totalSpent, sub: 'All categories', icon: 'Wallet', color: 'var(--color-accent)', bg: 'rgba(255,107,107,0.12)' },
+    { label: 'Total Spent', value: null, raw: totalSpent, sub: 'All categories', icon: 'Wallet', color: '#FFE66D', bg: 'rgba(255,230,109,0.12)' },
     { label: 'Avg Cost / Movie', value: null, raw: parseFloat(avgCost?.toFixed(2)), sub: 'Including food', icon: 'TrendingUp', color: 'var(--color-success)', bg: 'rgba(78,205,196,0.12)' },
     { label: 'Opening Day Watches', value: String(openingDay), sub: `${totalMovies > 0 ? Math.round((openingDay / totalMovies) * 100) : 0}% of movies`, icon: 'Zap', color: '#FFE66D', bg: 'rgba(255,230,109,0.12)' },
     { label: 'Theatres Visited', value: String(theatresCount), sub: 'Unique venues', icon: 'MapPin', color: '#8B7355', bg: 'rgba(139,115,85,0.12)' },
@@ -114,7 +114,7 @@ const YearlyStatsPanel = ({ stats = {}, period = 'year', year = new Date()?.getF
         <div className="mb-4">
           <p className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-caption)' }}>Snacks &amp; Beverages</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-            {SNACK_LABELS?.map(({ key, label, icon }) => (
+            {SNACK_LABELS?.filter(({ key }) => (snacks?.[key] || 0) > 0)?.map(({ key, label, icon }) => (
               <div key={key} className="flex items-center justify-between rounded-md px-3 py-2" style={{ background: 'var(--color-card)', border: '1px solid var(--color-border)' }}>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <Icon name={icon} size={12} color="var(--color-primary)" strokeWidth={2} />

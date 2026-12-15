@@ -3,6 +3,7 @@ import Icon from 'components/AppIcon';
 import EntryDetailPanel from './EntryDetailPanel';
 import { useCurrency } from 'context/CurrencyContext';
 import { useMoviePoster } from 'utils/useMoviePoster';
+import { formatWatchDate } from 'utils/formatDate';
 
 const ellipsisText = {
   overflow: 'hidden',
@@ -11,8 +12,11 @@ const ellipsisText = {
 };
 
 const MovieCard = ({ entry, isSelected, onSelect, onEdit, onDuplicate, onDelete }) => {
-  const omdbPoster = useMoviePoster(entry?.posterUrl ? null : (entry?.movieName || entry?.movie_name));
-  const poster = entry?.posterUrl || omdbPoster;
+  // Custom upload first, then the confirmed film's poster. Guess by title only
+  // for entries that have never been matched to a film.
+  const needsGuess = !entry?.posterUrl && !entry?.film?.poster && !entry?.filmMatch;
+  const omdbPoster = useMoviePoster(needsGuess ? (entry?.movieName || entry?.movie_name) : null);
+  const poster = entry?.posterUrl || entry?.film?.poster || omdbPoster;
   const [expanded, setExpanded] = useState(false);
   const { formatCurrency } = useCurrency();
 
@@ -74,9 +78,9 @@ const MovieCard = ({ entry, isSelected, onSelect, onEdit, onDuplicate, onDelete 
                     color: 'var(--color-text-secondary)',
                     ...ellipsisText,
                   }}
-                  title={`${entry?.date} · ${entry?.showTime}`}
+                  title={`${formatWatchDate(entry?.date, { alwaysYear: true })} · ${entry?.showTime}`}
                 >
-                  {entry?.date} &bull; {entry?.showTime}
+                  {formatWatchDate(entry?.date)} &bull; {entry?.showTime}
                 </p>
               </div>
               <span

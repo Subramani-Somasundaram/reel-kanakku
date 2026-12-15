@@ -20,6 +20,16 @@ const DeleteAccountSection = () => {
     setLoading(true);
     setError('');
     try {
+      // Remove this user's poster files first; the database function then
+      // deletes their entries and profile.
+      const { data: auth } = await supabase.auth.getUser();
+      const uid = auth?.user?.id;
+      if (uid) {
+        const { data: files } = await supabase.storage.from('movie-posters').list(uid, { limit: 1000 });
+        if (files?.length) {
+          await supabase.storage.from('movie-posters').remove(files.map((f) => `${uid}/${f.name}`));
+        }
+      }
       const { error: deleteError } = await supabase?.rpc('delete_user');
       if (deleteError) {
         // Fallback: sign out and inform user
