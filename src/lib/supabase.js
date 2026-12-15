@@ -7,11 +7,10 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Missing Supabase environment variables. Please check your .env file for VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY');
 }
 
-// Reel Kanakku's tables live in the `reelkanakku` schema of the shared
-// Supabase project (consolidated with Payanam to stay within the free-tier
-// 2-active-project limit). Setting the default schema here means every
-// existing `.from('movie_entries')` / `.from('user_profiles')` call across
-// the app resolves to reelkanakku.* without any other code changes.
+// Reel Kanakku has its own Supabase project; its tables live in the
+// `reelkanakku` schema (which must be listed under Data API > Exposed schemas).
+// Setting the default schema here means every `.from('movie_entries')` /
+// `.from('user_profiles')` call resolves to reelkanakku.*.
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   db: {
     schema: 'reelkanakku',
