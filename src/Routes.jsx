@@ -13,6 +13,7 @@ import Signup from './pages/auth/Signup';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './contexts/AuthContext';
 import Profile from './pages/profile';
+import MatchFilms from './pages/match-films';
 
 const Routes = () => {
   return (
@@ -32,6 +33,7 @@ const Routes = () => {
             <Route path="/movie-history" element={<ProtectedRoute><MovieHistory /></ProtectedRoute>} />
             <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+            <Route path="/match-films" element={<ProtectedRoute><MatchFilms /></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </RouterRoutes>

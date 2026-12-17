@@ -1,12 +1,16 @@
 // Client helpers for the Netlify `film` function and the film columns on
 // reelkanakku.movie_entries.
 
-export async function searchFilms({ title, watchDate, language }) {
+export class LookupLimitError extends Error {}
+
+export async function searchFilms({ title, watchDate, language, quick = false }) {
   const params = new URLSearchParams({ q: title?.trim() || '' });
   const year = /^\d{4}/.exec(watchDate || '')?.[0];
   if (year) params.set('year', year);
   if (language) params.set('lang', language);
+  if (quick) params.set('quick', '1');
   const res = await fetch(`/.netlify/functions/film?${params}`);
+  if (res.status === 429) throw new LookupLimitError("OMDb's daily lookup limit is used up. Try again tomorrow.");
   if (res.status === 503) throw new Error('Film lookup is not set up yet (OMDB_API_KEY missing).');
   if (!res.ok) throw new Error('Could not reach the film lookup. Try again.');
   return res.json(); // { candidates, confident }

@@ -19,7 +19,7 @@ const periodLabel = (period, year, month) => {
   return 'All time';
 };
 
-const HighlightsPanel = ({ entries = [], period = 'all', year, month }) => {
+const HighlightsPanel = ({ entries = [], period = 'all', year, month, onShowAll }) => {
   const { formatCurrency } = useCurrency();
 
   const data = useMemo(() => {
@@ -49,9 +49,10 @@ const HighlightsPanel = ({ entries = [], period = 'all', year, month }) => {
     // ── Rewatches ─────────────────────────────────────────────────
     const titleMap = {};
     rows?.forEach((e) => {
-      const key = (e?.movie_name || '')?.trim();
-      if (!key) return;
-      if (!titleMap?.[key]) titleMap[key] = { name: key, count: 0, dates: [] };
+      const name = (e?.movie_name || '')?.trim();
+      if (!name) return;
+      const key = name.toLowerCase(); // "Leo" and "leo" are the same film
+      if (!titleMap?.[key]) titleMap[key] = { name, count: 0, dates: [] };
       titleMap[key].count += 1;
       titleMap[key]?.dates?.push(e?.watch_date);
     });
@@ -216,11 +217,15 @@ const HighlightsPanel = ({ entries = [], period = 'all', year, month }) => {
                 </span>
               </span>
             ))}
-            {data?.rewatched?.length > 14 && (
+            {data?.rewatched?.length > 14 && (onShowAll ? (
+              <button type="button" onClick={onShowAll} className="text-xs px-2 py-1 underline" style={{ color: 'var(--color-primary)', fontFamily: 'var(--font-caption)' }}>
+                +{data?.rewatched?.length - 14} more
+              </button>
+            ) : (
               <span className="text-xs px-2 py-1" style={{ color: 'var(--color-text-secondary)', fontFamily: 'var(--font-caption)' }}>
                 +{data?.rewatched?.length - 14} more
               </span>
-            )}
+            ))}
           </div>
         </div>
       )}

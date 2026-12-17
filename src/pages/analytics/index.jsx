@@ -16,6 +16,9 @@ import CompanionsPanel from './components/CompanionsPanel';
 import StreaksPanel from './components/StreaksPanel';
 import HighlightsPanel from './components/HighlightsPanel';
 import GeographyPanel from './components/GeographyPanel';
+import TastePanel from './components/TastePanel';
+import RepeatsPanel from './components/RepeatsPanel';
+import ScreensPanel from './components/ScreensPanel';
 import { supabase } from 'lib/supabase';
 import { useAuth } from 'contexts/AuthContext';
 
@@ -367,9 +370,11 @@ const ANALYTICS_SECTIONS = [
   { id: 'places', label: 'Places', icon: 'MapPin' },
   { id: 'habits', label: 'Habits', icon: 'Repeat' },
   { id: 'streaks', label: 'Streaks', icon: 'Flame' },
+  { id: 'taste', label: 'Taste', icon: 'Clapperboard' },
+  { id: 'repeats', label: 'Repeats', icon: 'Repeat2' },
 ];
 
-// Splits the long analytics page into four short sections, so a new user
+// Splits the long analytics page into short sections, so a new user
 // sees headline numbers first instead of scrolling through every chart.
 const AnalyticsTabs = ({ value, onChange }) => (
   <nav
@@ -379,7 +384,7 @@ const AnalyticsTabs = ({ value, onChange }) => (
   >
     <div
       role="tablist"
-      className="grid grid-cols-5 gap-1 p-1 rounded-xl"
+      className="grid grid-cols-4 sm:grid-cols-7 gap-1 p-1 rounded-xl"
       style={{ background: 'var(--color-card)', border: '1px solid var(--color-border)' }}
     >
       {ANALYTICS_SECTIONS.map((s) => {
@@ -507,7 +512,9 @@ const Analytics = () => {
             </section>
 
             {/* Highlights Panel */}
-            <section className="mb-6"><HighlightsPanel entries={filteredEntries} period={period} year={selectedYear} month={selectedMonth} /></section>
+            <section className="mb-6"><HighlightsPanel entries={filteredEntries} period={period} year={selectedYear} month={selectedMonth} onShowAll={() => { setSection('repeats'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} /></section>
+
+            <section className="mb-6"><ScreensPanel entries={filteredEntries} /></section>
 
             </>)}
 
@@ -583,6 +590,18 @@ const Analytics = () => {
               <StreaksPanel entries={allEntries} />
             </section>
             </>)}
+
+            {section === 'taste' && (
+            <section className="mb-6">
+              <TastePanel entries={filteredEntries} allEntries={allEntries} />
+            </section>
+            )}
+
+            {section === 'repeats' && (
+            <section className="mb-6">
+              <RepeatsPanel key={`${period}-${selectedYear}-${selectedMonth}`} entries={filteredEntries} />
+            </section>
+            )}
 
             {/* Export CTA Banner */}
             <section className="rounded-xl p-5 md:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"

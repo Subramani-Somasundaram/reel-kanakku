@@ -290,4 +290,5 @@ const FilmMatchPicker = ({ title, watchDate, language, value, onChange }) => {
   );
 };
 
+export { ManualFilmForm, Thumb, meta };
 export default FilmMatchPicker;
