@@ -55,29 +55,118 @@ const yearScore = (watchYear, y) => {
   return -1 - Math.min(gap, 10) * 0.2;
 };
 
-const posters = async (titles) => {
+// --- Reading the Wikipedia article itself ---------------------------------
+// New films often have a full infobox on Wikipedia days before anyone adds
+// the runtime or release date to Wikidata, so the article fills the gaps.
+
+// Body of {{Infobox film ...}}, matching nested {{ }} pairs.
+const infobox = (text) => {
+  const start = text.search(/\{\{\s*Infobox film/i);
+  if (start < 0) return '';
+  let depth = 0;
+  for (let i = start; i < text.length - 1; i++) {
+    if (text[i] === '{' && text[i + 1] === '{') { depth++; i++; }
+    else if (text[i] === '}' && text[i + 1] === '}') { depth--; i++; if (!depth) return text.slice(start, i + 1); }
+  }
+  return text.slice(start);
+};
+
+const stripMarkup = (s) => String(s || '')
+  .replace(/<!--[\s\S]*?-->/g, '')
+  .replace(/<ref[^>]*\/>/gi, '')
+  .replace(/<ref[\s\S]*?<\/ref>/gi, '')
+  .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, '$1')
+  .replace(/'{2,}/g, '')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/&nbsp;/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+// One infobox field's raw value ("| runtime = 135 minutes").
+const field = (box, name) => {
+  const m = new RegExp(`\\n\\s*\\|\\s*${name}\\s*=([\\s\\S]*?)(?=\\n\\s*\\|\\s*[a-z_ ]+\\s*=|\\n\\}\\}|$)`, 'i').exec(box);
+  return m ? m[1].trim() : '';
+};
+
+// A list field (Plainlist, ubl, <br />, bullets) as plain names.
+const names = (raw, limit) => {
+  if (!raw) return [];
+  const s = raw
+    .replace(/\{\{\s*(?:plain ?list|unbulleted list|ubl|flatlist)\s*\|?/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/\}\}/g, '')
+    .replace(/\|/g, '\n')
+    .replace(/^\s*\*/gm, '\n');
+  return s.split('\n').map(stripMarkup).filter((x) => x && !/^[a-z_ ]+=/.test(x)).slice(0, limit);
+};
+
+const fromArticle = (text) => {
+  if (!text) return {};
+  const box = infobox(text);
+  const out = {};
+  const rt = /(\d{2,3})\s*(?:min|minutes)/i.exec(stripMarkup(field(box, 'runtime')));
+  if (rt) out.runtimeMinutes = parseInt(rt[1], 10);
+  const rel = field(box, 'released');
+  const fd = /\{\{\s*film date\s*\|\s*(\d{4})\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})/i.exec(rel);
+  if (fd) {
+    out.year = parseInt(fd[1], 10);
+    out.releaseDate = `${fd[1]}-${fd[2].padStart(2, '0')}-${fd[3].padStart(2, '0')}`;
+  } else {
+    const y = /\b(19|20)\d{2}\b/.exec(stripMarkup(rel));
+    if (y) out.year = parseInt(y[0], 10);
+  }
+  const dirs = names(field(box, 'director'), 3);
+  if (dirs.length) out.directors = dirs;
+  const cast = names(field(box, 'starring'), 5);
+  if (cast.length) out.actors = cast;
+  const langs = names(field(box, 'language'), 3).map((l) => l.replace(/ language$/i, ''));
+  if (langs.length) out.languages = langs;
+  const name = stripMarkup(field(box, 'name'));
+  if (name) out.title = name;
+
+  // Lead sentence: "is a 2026 Indian Tamil-language zombie comedy film".
+  const body = box ? text.slice(text.indexOf(box) + box.length) : text;
+  const lead = /\bis an? ([^.]{0,200}?\bfilm)\b/i.exec(stripMarkup(body.replace(/\{\{[^{}]*\}\}/g, '')));
+  if (lead) {
+    const g = toGenres([lead[1].replace(/[\w-]+-language/gi, '')]);
+    if (g.length) out.genres = g;
+    if (!out.year) { const y = /\b(19|20)\d{2}\b/.exec(lead[1]); if (y) out.year = parseInt(y[0], 10); }
+    if (!out.languages) { const l = /([A-Z][a-z]+)-language/.exec(lead[1]); if (l) out.languages = [l[1]]; }
+  }
+  return out;
+};
+
+// Poster + article details for several Wikipedia pages in one call.
+const articles = async (titles) => {
   if (!titles.length) return {};
   try {
     // pilicense=any: film posters on Wikipedia are non-free (fair use), so
     // the default (free images only) would skip them.
     const d = await get(WP, {
-      action: 'query', prop: 'pageimages', piprop: 'thumbnail', pithumbsize: '500',
-      pilicense: 'any', redirects: '1', titles: titles.join('|'),
+      action: 'query', prop: 'pageimages|revisions', piprop: 'thumbnail', pithumbsize: '500',
+      pilicense: 'any', rvprop: 'content', rvslots: 'main', redirects: '1', titles: titles.join('|'),
     });
     const byTitle = {};
     const alias = {};
     for (const r of [...(d.query?.normalized || []), ...(d.query?.redirects || [])]) alias[r.to] = r.from;
     for (const p of Object.values(d.query?.pages || {})) {
-      if (!p.thumbnail?.source) continue;
-      byTitle[p.title] = p.thumbnail.source;
-      if (alias[p.title]) byTitle[alias[p.title]] = p.thumbnail.source;
+      const slot = p.revisions?.[0]?.slots?.main;
+      const text = slot?.['*'] ?? slot?.content ?? p.revisions?.[0]?.['*'] ?? '';
+      let article = {};
+      try { article = fromArticle(text); } catch { article = {}; }
+      const info = { poster: p.thumbnail?.source || null, article };
+      byTitle[p.title] = info;
+      if (alias[p.title]) byTitle[alias[p.title]] = info;
     }
     return byTitle;
   } catch (e) {
     if (e instanceof WikiBusyError) throw e;
-    return {}; // details without a poster are still useful
+    return {}; // Wikidata details without the article are still useful
   }
 };
+
+const has = (v) => (Array.isArray(v) ? v.length > 0 : v != null && v !== '');
+const pick = (a, b) => (has(a) ? a : has(b) ? b : Array.isArray(a) ? [] : null);
 
 export async function searchWikiFilms({ title, watchDate, language }) {
   const q = title?.trim();
@@ -121,31 +210,34 @@ export async function searchWikiFilms({ title, watchDate, language }) {
   const label = (id) => labels[id];
 
   const enTitles = ranked.map(({ e }) => e.sitelinks?.enwiki?.title).filter(Boolean);
-  const pics = await posters(enTitles);
+  const pages = await articles(enTitles);
   const lang = norm(language);
 
   const candidates = ranked
     .map(({ e, name, year, date }) => {
-      const languages = ids(e.claims, 'P364').map(label).filter(Boolean).map((l) => l.replace(/ language$/i, ''));
-      const runtime = e.claims?.P2047?.[0]?.mainsnak?.datavalue?.value?.amount;
       const enTitle = e.sitelinks?.enwiki?.title || null;
+      const art = (enTitle && pages[enTitle]?.article) || {};
+      const wdLanguages = ids(e.claims, 'P364').map(label).filter(Boolean).map((l) => l.replace(/ language$/i, ''));
+      const runtime = e.claims?.P2047?.[0]?.mainsnak?.datavalue?.value?.amount;
+      const wdRelease = date && /^\+\d{4}-\d{2}-\d{2}/.test(date) && !date.includes('-00') ? date.slice(1, 11) : null;
+      const languages = pick(wdLanguages, art.languages);
       const film = {
         imdbId: e.claims?.P345?.[0]?.mainsnak?.datavalue?.value || null,
         wikidataId: e.id,
         wikiTitle: enTitle,
-        title: name,
-        year,
-        releaseDate: date && /^\+\d{4}-\d{2}-\d{2}/.test(date) && !date.includes('-00') ? date.slice(1, 11) : null,
-        runtimeMinutes: runtime ? Math.round(Number(runtime)) || null : null,
-        genres: toGenres(ids(e.claims, 'P136').map(label).filter(Boolean)),
-        directors: ids(e.claims, 'P57', 3).map(label).filter(Boolean),
-        actors: ids(e.claims, 'P161', 5).map(label).filter(Boolean),
+        title: name || art.title || (enTitle ? enTitle.replace(/\s*\([^)]*\)\s*$/, '') : ''),
+        year: pick(year, art.year),
+        releaseDate: pick(wdRelease, art.releaseDate),
+        runtimeMinutes: pick(runtime ? Math.round(Number(runtime)) || null : null, art.runtimeMinutes),
+        genres: pick(toGenres(ids(e.claims, 'P136').map(label).filter(Boolean)), art.genres),
+        directors: pick(ids(e.claims, 'P57', 3).map(label).filter(Boolean), art.directors),
+        actors: pick(ids(e.claims, 'P161', 5).map(label).filter(Boolean), art.actors),
         languages,
         imdbRating: null,
-        poster: (enTitle && pics[enTitle]) || null,
+        poster: (enTitle && pages[enTitle]?.poster) || null,
         source: 'wikipedia',
       };
-      let score = yearScore(watchYear, year) + (norm(name) === norm(q) ? 2 : 0);
+      let score = yearScore(watchYear, film.year) + (norm(film.title) === norm(q) ? 2 : 0);
       if (lang) score += languages.some((l) => norm(l) === lang) ? 3 : languages.length ? -2 : 0;
       return { ...film, score };
     })
