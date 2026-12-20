@@ -4,7 +4,7 @@ import TopNavigation from 'components/ui/TopNavigation';
 import Icon from 'components/AppIcon';
 import { supabase } from 'lib/supabase';
 import { useAuth } from 'contexts/AuthContext';
-import { searchFilms, filmToRow, LookupLimitError } from 'utils/film';
+import { searchFilms, completeFilm, filmToRow, LookupLimitError, WikiBusyError } from 'utils/film';
 import { ManualFilmForm, Thumb, meta } from 'pages/add-movie-entry/components/FilmMatchPicker';
 
 // Bulk film matching for entries that were added before film matching
@@ -14,7 +14,9 @@ import { ManualFilmForm, Thumb, meta } from 'pages/add-movie-entry/components/Fi
 // review doesn't spend OMDb lookups again.
 
 const REVIEW_KEY = (uid) => `rk-match-review-${uid}`;
-const CONCURRENCY = 2;
+const CONCURRENCY = 1; // one film at a time keeps Wikipedia's per-user limit happy
+const GAP_MS = 400;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const groupKey = (e) => `${(e.movie_name || '').trim().toLowerCase()}|${(e.language || '').toLowerCase()}`;
 
@@ -74,7 +76,8 @@ const MatchFilms = () => {
   const notFound = useMemo(() => groupBy('none'), [entries]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showNotFound, setShowNotFound] = useState(false);
 
-  const toReview = groups.filter((g) => review[g.key]);
+  const toReview = [...groups, ...notFound].filter((g) => review[g.key]);
+  const notFoundLeft = notFound.filter((g) => !review[g.key]);
   const toLookUp = groups.filter((g) => !review[g.key]);
   const total = entries.length;
   const withDetails = entries.filter((e) => ['auto', 'confirmed', 'manual'].includes(e.film_match)).length;
@@ -85,11 +88,13 @@ const MatchFilms = () => {
     setEntries((list) => list.map((e) => (g.ids.includes(e.id) ? { ...e, film_match: match } : e)));
   };
 
-  const run = async () => {
+  // wikiOnly: re-check films OMDb didn't have, using Wikipedia only (no OMDb
+  // lookups spent); a miss leaves the film as it was.
+  const run = async (list = toLookUp, { wikiOnly = false } = {}) => {
     stopRef.current = false;
     setRunning(true);
     setMessage('');
-    const queue = [...toLookUp];
+    const queue = [...list];
     const stats = { done: 0, total: queue.length, matched: 0, unsure: 0, notFound: 0 };
     setProgress({ ...stats });
     let nextReview = { ...review };
@@ -98,24 +103,36 @@ const MatchFilms = () => {
     const worker = async () => {
       while (queue.length && !stopRef.current && !limitHit) {
         const g = queue.shift();
+        const lookup = () => searchFilms({ title: g.title, watchDate: g.watchDate, language: g.language, quick: true, wikiOnly });
         try {
-          const { candidates = [], confident } = await searchFilms({ title: g.title, watchDate: g.watchDate, language: g.language, quick: true });
+          let result;
+          try {
+            result = await lookup();
+          } catch (e) {
+            if (!(e instanceof WikiBusyError)) throw e;
+            setMessage('Wikipedia asked us to slow down. Waiting 30 seconds…');
+            await sleep(30000);
+            result = await lookup();
+            setMessage('');
+          }
+          const { candidates = [], confident } = result;
           if (confident && candidates[0]) {
             await writeGroup(g, candidates[0], 'auto');
             stats.matched += 1;
           } else if (candidates.length === 0) {
-            await writeGroup(g, null, 'none');
+            if (!wikiOnly) await writeGroup(g, null, 'none');
             stats.notFound += 1;
           } else {
             nextReview = { ...nextReview, [g.key]: candidates };
             stats.unsure += 1;
           }
         } catch (e) {
-          if (e instanceof LookupLimitError) { limitHit = true; setMessage(e.message); break; }
+          if (e instanceof LookupLimitError || e instanceof WikiBusyError) { limitHit = true; setMessage(e.message); break; }
           setMessage(`Skipped “${g.title}”: ${e.message}`);
         }
         stats.done += 1;
         setProgress({ ...stats });
+        await sleep(GAP_MS);
       }
     };
 
@@ -127,6 +144,7 @@ const MatchFilms = () => {
 
   const choose = async (g, film, match) => {
     try {
+      if (match === 'confirmed' && film?.imdbRating == null) film = await completeFilm(film);
       await writeGroup(g, film, match);
       const next = { ...review };
       delete next[g.key];
@@ -190,7 +208,7 @@ const MatchFilms = () => {
                   <p className="text-xs" style={caption}>
                     Sure matches are saved automatically. Anything unsure waits below for you. You can stop any time and continue later.
                   </p>
-                  <button type="button" onClick={run} className="px-4 py-2 rounded-md text-sm font-medium flex-shrink-0" style={primaryBtn}>
+                  <button type="button" onClick={() => run()} className="px-4 py-2 rounded-md text-sm font-medium flex-shrink-0" style={primaryBtn}>
                     {progress.done ? 'Continue' : 'Start matching'}
                   </button>
                 </div>
@@ -230,7 +248,7 @@ const MatchFilms = () => {
                           <div className="mt-2 space-y-1">
                             {review[g.key].map((f) => (
                               <button
-                                key={f.imdbId}
+                                key={f.imdbId || f.wikidataId}
                                 type="button"
                                 onClick={() => choose(g, f, 'confirmed')}
                                 className="w-full flex items-center gap-3 p-2 rounded-md text-left hover:bg-surface-3"
@@ -259,18 +277,26 @@ const MatchFilms = () => {
               </section>
             )}
 
-            {notFound.length > 0 && (
+            {notFoundLeft.length > 0 && (
               <section className="rounded-xl p-3" style={card}>
+                {!running && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1 pb-3 mb-2" style={{ borderBottom: '1px solid var(--color-border)' }}>
+                    <p className="text-xs" style={caption}>OMDb didn't have these. Wikipedia often does, especially Tamil and other Indian films.</p>
+                    <button type="button" onClick={() => run(notFoundLeft, { wikiOnly: true })} className="px-3 py-2 rounded-md text-xs font-medium flex-shrink-0" style={primaryBtn}>
+                      Check Wikipedia ({notFoundLeft.length})
+                    </button>
+                  </div>
+                )}
                 <button type="button" onClick={() => setShowNotFound((v) => !v)} className="w-full flex items-center justify-between px-1 text-left">
                   <span className="text-sm" style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-primary)' }}>
-                    Not on OMDb ({notFound.length})
+                    Not found yet ({notFoundLeft.length})
                     <span className="block text-xs" style={caption}>Add runtime and genres yourself so these count in your Taste stats.</span>
                   </span>
                   <Icon name={showNotFound ? 'ChevronUp' : 'ChevronDown'} size={16} color="var(--color-text-secondary)" />
                 </button>
                 {showNotFound && (
                   <div className="mt-2 divide-y" style={{ borderColor: 'var(--color-border)' }}>
-                    {notFound.map((g) => (
+                    {notFoundLeft.map((g) => (
                       <div key={g.key} className="py-2 px-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-sm truncate" style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-primary)' }}>

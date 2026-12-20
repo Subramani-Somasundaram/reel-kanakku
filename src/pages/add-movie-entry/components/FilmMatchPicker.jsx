@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from 'components/AppIcon';
-import { searchFilms } from 'utils/film';
+import { searchFilms, completeFilm } from 'utils/film';
 
 const Thumb = ({ src, title }) => (
   <div
@@ -157,9 +157,13 @@ const FilmMatchPicker = ({ title, watchDate, language, value, onChange }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ready]);
 
-  const pick = (film) => {
+  const pick = async (film) => {
     onChange({ film, match: film ? 'confirmed' : 'none' });
     setOpen(false);
+    if (film && film.imdbRating == null && film.imdbId) {
+      const full = await completeFilm(film);
+      if (full !== film) onChange({ film: full, match: 'confirmed' });
+    }
   };
 
   const saveManual = (film) => {
@@ -263,11 +267,11 @@ const FilmMatchPicker = ({ title, watchDate, language, value, onChange }) => {
           <p className="text-xs px-1 pb-1" style={caption}>Which film is “{state.searchedFor}”?</p>
           {state.candidates.map((f) => (
             <button
-              key={f.imdbId}
+              key={f.imdbId || f.wikidataId}
               type="button"
               onClick={() => pick(f)}
               className="w-full flex items-center gap-3 p-2 rounded-md text-left hover:bg-surface-3"
-              style={{ border: value?.film?.imdbId === f.imdbId ? '1px solid var(--color-primary)' : '1px solid transparent' }}
+              style={{ border: (value?.film?.imdbId || value?.film?.wikidataId) === (f.imdbId || f.wikidataId) ? '1px solid var(--color-primary)' : '1px solid transparent' }}
             >
               <Thumb src={f.poster} title={f.title} />
               <div className="min-w-0">
