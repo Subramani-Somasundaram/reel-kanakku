@@ -4,7 +4,7 @@ import TopNavigation from 'components/ui/TopNavigation';
 import Icon from 'components/AppIcon';
 import { supabase } from 'lib/supabase';
 import { useAuth } from 'contexts/AuthContext';
-import { searchFilms, completeFilm, filmToRow, LookupLimitError, WikiBusyError } from 'utils/film';
+import { searchFilms, completeFilm, filmToRow, rowToFilm, wikiFilmsByIds, LookupLimitError, WikiBusyError } from 'utils/film';
 import { ManualFilmForm, Thumb, meta } from 'pages/add-movie-entry/components/FilmMatchPicker';
 
 // Bulk film matching for entries that were added before film matching
@@ -14,6 +14,8 @@ import { ManualFilmForm, Thumb, meta } from 'pages/add-movie-entry/components/Fi
 // review doesn't spend OMDb lookups again.
 
 const REVIEW_KEY = (uid) => `rk-match-review-${uid}`;
+const REFRESH_KEY = (uid) => `rk-wiki-refreshed-${uid}`;
+const REFRESH_BATCH = 10;
 const CONCURRENCY = 1; // one film at a time keeps Wikipedia's per-user limit happy
 const GAP_MS = 400;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,6 +30,18 @@ const ghostBtn = { ...caption, border: '1px solid var(--color-border)' };
 const loadReview = (uid) => {
   try { return JSON.parse(localStorage.getItem(REVIEW_KEY(uid)) || '{}'); } catch { return {}; }
 };
+const loadRefreshed = (uid) => {
+  try { return new Set(JSON.parse(localStorage.getItem(REFRESH_KEY(uid)) || '[]')); } catch { return new Set(); }
+};
+
+// Wikipedia's value where it has one, otherwise what the entry already had.
+const FIELDS = ['title', 'year', 'releaseDate', 'runtimeMinutes', 'genres', 'directors', 'actors', 'languages', 'poster', 'imdbId', 'wikidataId'];
+const filled = (v) => (Array.isArray(v) ? v.length > 0 : v != null && v !== '');
+const mergeFilm = (oldFilm, wiki) => {
+  const out = { ...oldFilm };
+  for (const f of FIELDS) if (filled(wiki[f])) out[f] = wiki[f];
+  return out;
+};
 
 const MatchFilms = () => {
   const { user } = useAuth();
@@ -39,18 +53,21 @@ const MatchFilms = () => {
   const [message, setMessage] = useState('');
   const [editing, setEditing] = useState(null);
   const stopRef = useRef(false);
+  const [refreshed, setRefreshed] = useState(new Set());
+  const [refresh, setRefresh] = useState(null); // { done, total, updated, kept } while running
 
   const load = useCallback(async () => {
     if (!user?.id) return;
     setLoading(true);
     const { data, error } = await supabase
       .from('movie_entries')
-      .select('id, movie_name, language, watch_date, film_match')
+      .select('id, movie_name, language, watch_date, film_match, imdb_id, wikidata_id, film_title, film_year, release_date, runtime_minutes, genres, directors, actors, film_languages, imdb_rating, omdb_poster_url')
       .eq('user_id', user.id)
       .order('watch_date', { ascending: true });
     if (error) setMessage(error.message);
     setEntries(data || []);
     setReview(loadReview(user.id));
+    setRefreshed(loadRefreshed(user.id));
     setLoading(false);
   }, [user?.id]);
 
@@ -155,6 +172,77 @@ const MatchFilms = () => {
     }
   };
 
+  // Films matched through OMDb or picked by hand: re-read their details from
+  // Wikipedia by their exact id (no guessing), keeping the IMDb rating.
+  const matchedGroups = useMemo(() => {
+    const map = new Map();
+    for (const e of entries) {
+      if (!['auto', 'confirmed'].includes(e.film_match)) continue;
+      const k = e.wikidata_id || e.imdb_id;
+      if (!k) continue;
+      if (!map.has(k)) map.set(k, { key: k, row: e, ids: [] });
+      map.get(k).ids.push(e.id);
+    }
+    return [...map.values()];
+  }, [entries]);
+  const toRefresh = matchedGroups.filter((g) => !refreshed.has(g.key));
+
+  const runRefresh = async (all = false) => {
+    stopRef.current = false;
+    setMessage('');
+    const done = all ? new Set() : new Set(refreshed);
+    const queue = matchedGroups.filter((g) => !done.has(g.key));
+    const stats = { done: 0, total: queue.length, updated: 0, kept: 0 };
+    setRefresh({ ...stats });
+    const save = () => {
+      setRefreshed(new Set(done));
+      try { localStorage.setItem(REFRESH_KEY(user.id), JSON.stringify([...done])); } catch { /* fine */ }
+    };
+    while (queue.length && !stopRef.current) {
+      const batch = queue.splice(0, REFRESH_BATCH);
+      const want = batch.map((g) => ({ imdbId: g.row.imdb_id, wikidataId: g.row.wikidata_id }));
+      let found;
+      try {
+        try {
+          found = await wikiFilmsByIds(want);
+        } catch (e) {
+          if (!(e instanceof WikiBusyError)) throw e;
+          setMessage('Wikipedia asked us to slow down. Waiting 30 seconds…');
+          await sleep(30000);
+          found = await wikiFilmsByIds(want);
+          setMessage('');
+        }
+      } catch (e) {
+        setMessage(e instanceof WikiBusyError ? 'Wikipedia is busy. Wait a few minutes, then press Continue.' : e.message);
+        break;
+      }
+      for (const g of batch) {
+        const wiki = found[g.row.wikidata_id] || found[g.row.imdb_id];
+        if (wiki) {
+          const film = mergeFilm(rowToFilm(g.row), wiki);
+          const { error } = await supabase
+            .from('movie_entries')
+            .update(filmToRow(film, g.row.film_match))
+            .in('id', g.ids)
+            .eq('user_id', user.id);
+          if (error) { setMessage(error.message); stopRef.current = true; break; }
+          stats.updated += 1;
+        } else {
+          stats.kept += 1;
+        }
+        done.add(g.key);
+        stats.done += 1;
+      }
+      save();
+      setRefresh({ ...stats });
+      await sleep(GAP_MS);
+    }
+    save();
+    setRefresh(null);
+    setMessage(stopRef.current ? '' : `Updated ${stats.updated} films from Wikipedia. ${stats.kept ? `${stats.kept} aren't on Wikipedia, so they keep their current details.` : ''}`);
+    load();
+  };
+
   const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
@@ -220,6 +308,39 @@ const MatchFilms = () => {
 
               {message && <p className="mt-3 text-xs" style={{ color: 'var(--color-warning)', fontFamily: 'var(--font-caption)' }}>{message}</p>}
             </div>
+
+            {matchedGroups.length > 0 && (
+              <section className="rounded-xl p-4" style={card}>
+                <p className="text-sm" style={{ fontFamily: 'var(--font-caption)', color: 'var(--color-text-primary)' }}>Refresh details from Wikipedia</p>
+                <p className="text-xs mt-1" style={caption}>
+                  Re-reads runtime, release date, director, lead cast (in billing order) and genres for your {matchedGroups.length} matched films, using each film's exact id. IMDb ratings are kept. Films you added details for yourself aren't touched.
+                </p>
+                {refresh ? (
+                  <div className="mt-3">
+                    <div className="w-full h-2 rounded-full overflow-hidden" style={{ background: 'var(--color-surface-2)' }}>
+                      <div className="h-full rounded-full transition-all" style={{ width: `${refresh.total ? Math.round((refresh.done / refresh.total) * 100) : 0}%`, background: 'var(--color-primary)' }} />
+                    </div>
+                    <div className="flex items-center justify-between mt-2 text-xs" style={caption}>
+                      <span>{refresh.done} of {refresh.total} · {refresh.updated} updated · {refresh.kept} not on Wikipedia</span>
+                      <button type="button" onClick={() => { stopRef.current = true; }} className="underline" style={{ color: 'var(--color-primary)' }}>Stop</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {toRefresh.length > 0 && (
+                      <button type="button" disabled={running} onClick={() => runRefresh(false)} className="px-4 py-2 rounded-md text-sm font-medium" style={primaryBtn}>
+                        {toRefresh.length === matchedGroups.length ? `Refresh all (${toRefresh.length})` : `Continue (${toRefresh.length} left)`}
+                      </button>
+                    )}
+                    {toRefresh.length < matchedGroups.length && (
+                      <button type="button" disabled={running} onClick={() => runRefresh(true)} className="px-3 py-2 rounded-md text-xs" style={ghostBtn}>
+                        Refresh all again
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
 
             {toReview.length > 0 && (
               <section>

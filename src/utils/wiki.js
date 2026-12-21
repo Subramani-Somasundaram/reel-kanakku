@@ -166,7 +166,55 @@ const articles = async (titles) => {
 };
 
 const has = (v) => (Array.isArray(v) ? v.length > 0 : v != null && v !== '');
-const pick = (a, b) => (has(a) ? a : has(b) ? b : Array.isArray(a) ? [] : null);
+const pick = (a, b) => (has(a) ? a : has(b) ? b : Array.isArray(a) || Array.isArray(b) ? [] : null);
+
+const wdDate = (e) => e.claims?.P577?.map((c) => c?.mainsnak?.datavalue?.value?.time).filter(Boolean).sort()[0];
+
+// Wikidata entities -> app film objects, with labels for people/genres and
+// the Wikipedia article (poster, infobox) fetched in as few calls as possible.
+async function toFilms(entities) {
+  const refs = new Set();
+  for (const e of entities) {
+    for (const id of [...ids(e.claims, 'P57', 3), ...ids(e.claims, 'P161', 5), ...ids(e.claims, 'P136'), ...ids(e.claims, 'P364')]) refs.add(id);
+  }
+  const labels = {};
+  const all = [...refs];
+  for (let i = 0; i < all.length; i += 50) {
+    const r = await get(WD, { action: 'wbgetentities', ids: all.slice(i, i + 50).join('|'), props: 'labels', languages: 'en' });
+    for (const [id, v] of Object.entries(r.entities || {})) labels[id] = v.labels?.en?.value;
+  }
+  const label = (id) => labels[id];
+
+  const pages = await articles(entities.map((e) => e.sitelinks?.enwiki?.title).filter(Boolean));
+
+  return entities.map((e) => {
+    const enTitle = e.sitelinks?.enwiki?.title || null;
+    const art = (enTitle && pages[enTitle]?.article) || {};
+    const date = wdDate(e);
+    const year = date ? parseInt(date.slice(1, 5), 10) : null;
+    const runtime = e.claims?.P2047?.[0]?.mainsnak?.datavalue?.value?.amount;
+    const wdRelease = date && /^\+\d{4}-\d{2}-\d{2}/.test(date) && !date.includes('-00') ? date.slice(1, 11) : null;
+    return {
+      imdbId: e.claims?.P345?.[0]?.mainsnak?.datavalue?.value || null,
+      wikidataId: e.id,
+      wikiTitle: enTitle,
+      title: e.labels?.en?.value || art.title || (enTitle ? enTitle.replace(/\s*\([^)]*\)\s*$/, '') : ''),
+      year: pick(year, art.year),
+      releaseDate: pick(wdRelease, art.releaseDate),
+      runtimeMinutes: pick(runtime ? Math.round(Number(runtime)) || null : null, art.runtimeMinutes),
+      genres: pick(toGenres(ids(e.claims, 'P136').map(label).filter(Boolean)), art.genres),
+      directors: pick(ids(e.claims, 'P57', 3).map(label).filter(Boolean), art.directors),
+      // The article's "Starring" is the billed lead cast, in billing order.
+      // Wikidata's cast list is unordered and includes cameos, so it's only
+      // the fallback.
+      actors: pick(art.actors, ids(e.claims, 'P161', 5).map(label).filter(Boolean)),
+      languages: pick(ids(e.claims, 'P364').map(label).filter(Boolean).map((l) => l.replace(/ language$/i, '')), art.languages),
+      imdbRating: null,
+      poster: (enTitle && pages[enTitle]?.poster) || null,
+      source: 'wikipedia',
+    };
+  });
+}
 
 export async function searchWikiFilms({ title, watchDate, language }) {
   const q = title?.trim();
@@ -185,60 +233,25 @@ export async function searchWikiFilms({ title, watchDate, language }) {
     languages: 'en', sitefilter: 'enwiki',
   })).entities || {};
 
-  // Pre-rank on title and year before spending calls on names and posters.
+  // Pre-rank on title and year before spending calls on names and articles.
   const ranked = qids
     .map((id) => ents[id])
     .filter(Boolean)
     .map((e) => {
-      const name = e.labels?.en?.value || '';
-      const date = e.claims?.P577?.map((c) => c?.mainsnak?.datavalue?.value?.time).filter(Boolean).sort()[0];
+      const date = wdDate(e);
       const year = date ? parseInt(date.slice(1, 5), 10) : null;
-      return { e, name, year, date, pre: yearScore(watchYear, year) + (norm(name) === norm(q) ? 2 : 0) };
+      const name = e.labels?.en?.value || e.sitelinks?.enwiki?.title?.replace(/\s*\([^)]*\)\s*$/, '') || '';
+      return { e, pre: yearScore(watchYear, year) + (norm(name) === norm(q) ? 2 : 0) };
     })
     .sort((a, b) => b.pre - a.pre)
-    .slice(0, MAX_CANDIDATES);
+    .slice(0, MAX_CANDIDATES)
+    .map(({ e }) => e);
 
-  const refs = new Set();
-  for (const { e } of ranked) {
-    for (const id of [...ids(e.claims, 'P57', 3), ...ids(e.claims, 'P161', 5), ...ids(e.claims, 'P136'), ...ids(e.claims, 'P364')]) refs.add(id);
-  }
-  const labels = {};
-  if (refs.size) {
-    const r = await get(WD, { action: 'wbgetentities', ids: [...refs].slice(0, 50).join('|'), props: 'labels', languages: 'en' });
-    for (const [id, v] of Object.entries(r.entities || {})) labels[id] = v.labels?.en?.value;
-  }
-  const label = (id) => labels[id];
-
-  const enTitles = ranked.map(({ e }) => e.sitelinks?.enwiki?.title).filter(Boolean);
-  const pages = await articles(enTitles);
   const lang = norm(language);
-
-  const candidates = ranked
-    .map(({ e, name, year, date }) => {
-      const enTitle = e.sitelinks?.enwiki?.title || null;
-      const art = (enTitle && pages[enTitle]?.article) || {};
-      const wdLanguages = ids(e.claims, 'P364').map(label).filter(Boolean).map((l) => l.replace(/ language$/i, ''));
-      const runtime = e.claims?.P2047?.[0]?.mainsnak?.datavalue?.value?.amount;
-      const wdRelease = date && /^\+\d{4}-\d{2}-\d{2}/.test(date) && !date.includes('-00') ? date.slice(1, 11) : null;
-      const languages = pick(wdLanguages, art.languages);
-      const film = {
-        imdbId: e.claims?.P345?.[0]?.mainsnak?.datavalue?.value || null,
-        wikidataId: e.id,
-        wikiTitle: enTitle,
-        title: name || art.title || (enTitle ? enTitle.replace(/\s*\([^)]*\)\s*$/, '') : ''),
-        year: pick(year, art.year),
-        releaseDate: pick(wdRelease, art.releaseDate),
-        runtimeMinutes: pick(runtime ? Math.round(Number(runtime)) || null : null, art.runtimeMinutes),
-        genres: pick(toGenres(ids(e.claims, 'P136').map(label).filter(Boolean)), art.genres),
-        directors: pick(ids(e.claims, 'P57', 3).map(label).filter(Boolean), art.directors),
-        actors: pick(ids(e.claims, 'P161', 5).map(label).filter(Boolean), art.actors),
-        languages,
-        imdbRating: null,
-        poster: (enTitle && pages[enTitle]?.poster) || null,
-        source: 'wikipedia',
-      };
+  const candidates = (await toFilms(ranked))
+    .map((film) => {
       let score = yearScore(watchYear, film.year) + (norm(film.title) === norm(q) ? 2 : 0);
-      if (lang) score += languages.some((l) => norm(l) === lang) ? 3 : languages.length ? -2 : 0;
+      if (lang) score += film.languages.some((l) => norm(l) === lang) ? 3 : film.languages.length ? -2 : 0;
       return { ...film, score };
     })
     .sort((a, b) => b.score - a.score);
@@ -246,4 +259,36 @@ export async function searchWikiFilms({ title, watchDate, language }) {
   const [best, next] = candidates;
   const confident = Boolean(best && best.score >= 8 && (!next || best.score - next.score >= 3));
   return { candidates, confident };
+}
+
+// Exact lookup for films already matched: by Wikidata id, or by IMDb id via
+// Wikidata's P345. Up to 10 films per batch, a handful of calls in total.
+// Returns { [imdbId or wikidataId]: film } for the ones Wikipedia has.
+export async function wikiFilmsByIds(list) {
+  const qids = list.map((f) => f.wikidataId).filter(Boolean);
+  const imdbs = list.filter((f) => !f.wikidataId && f.imdbId).map((f) => f.imdbId);
+  if (imdbs.length) {
+    const s = await get(WD, {
+      action: 'query', list: 'search', srlimit: '30',
+      srsearch: `haswbstatement:${imdbs.map((t) => `P345=${t}`).join('|')}`,
+    });
+    for (const r of s.query?.search || []) if (/^Q\d+$/.test(r.title)) qids.push(r.title);
+  }
+  if (!qids.length) return {};
+  const ents = Object.values((await get(WD, {
+    action: 'wbgetentities', ids: [...new Set(qids)].slice(0, 50).join('|'), props: 'labels|claims|sitelinks',
+    languages: 'en', sitefilter: 'enwiki',
+  })).entities || {}).filter((e) => e?.claims);
+
+  const films = await toFilms(ents);
+  const out = {};
+  films.forEach((film, i) => {
+    const e = ents[i];
+    out[e.id] = film;
+    for (const c of e.claims?.P345 || []) {
+      const v = c?.mainsnak?.datavalue?.value;
+      if (v && imdbs.includes(v)) out[v] = { ...film, imdbId: v };
+    }
+  });
+  return out;
 }

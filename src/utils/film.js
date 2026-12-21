@@ -3,10 +3,10 @@
 // daily limit, good for Indian films); OMDb (Netlify `film` function) is the
 // backup and supplies the IMDb rating.
 
-import { searchWikiFilms, WikiBusyError } from './wiki';
+import { searchWikiFilms, wikiFilmsByIds, WikiBusyError } from './wiki';
 
 export class LookupLimitError extends Error {}
-export { WikiBusyError };
+export { WikiBusyError, wikiFilmsByIds };
 
 const enrichFromOmdb = async (film) => {
   if (!film?.imdbId) return film;
